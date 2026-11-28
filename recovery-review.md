@@ -1,5 +1,9 @@
-Root cause and local proof: TODO
-Running image identity: TODO
-Cloud Run revision and log investigation: TODO
-Known-good traffic rollback proposal: TODO
-Post-recovery verification and limits: TODO
+**Root cause and local proof:** The original container exited because Docker CMD referenced `missing.py` instead of the supplied application entry point `app.py`. The startup logs showed the missing-file error and the container exited with a non-zero exit code. After correcting CMD, the container remained running. The health probe initially targeted `/ready`, which did not match the application's `/health` endpoint. The application returned HTTP 200 on `/health`, while the incorrect probe path returned HTTP 404. Correcting the health path resulted in Docker reporting `healthy` with `FailingStreak: 0`.
+
+**Running image identity:** Running container `m4-q4` image ID: [INSERT RUNNING IMAGE ID]. Built `parcelstatus:fixed` image ID: [INSERT FIXED IMAGE ID]. The matching image IDs confirm that the running container uses the locally built fixed image.
+
+**Cloud Run revision and log investigation:** The supplied hypothetical record identifies service `parcelstatus` in region `us-central1`, known-good revision `parcelstatus-00001-good`, and candidate revision `parcelstatus-00002-bad`. The candidate is reported as not Ready, with a supplied startup error referencing `missing.py`. Proposed investigation: inspect the candidate revision's revision-scoped logs, startup configuration, container termination events and readiness errors. Compare its deployed image and configuration with the known-good revision. These are hypothetical teaching records; no Cloud Run commands were executed and no cloud recovery was observed.
+
+**Known-good traffic rollback proposal:** If the production candidate fails, propose directing 100% of service traffic to the known-good revision `parcelstatus-00001-good` in `us-central1`. Retain the failed candidate for investigation. Verify that the known-good revision is Ready and serving successfully. This is a proposed rollback only and has not been executed.
+
+**Post-recovery verification and limits:** After the proposed rollback, verify that 100% of traffic is routed to `parcelstatus-00001-good`, inspect revision readiness and logs, and send a request to the actual Cloud Run service `/health` URL to confirm the expected HTTP 200 response. Continue monitoring application logs and request failures. Local Docker testing demonstrates the corrected container startup and health-probe behavior only; it does not establish Cloud Run deployment, revision readiness, traffic routing or production recovery.
